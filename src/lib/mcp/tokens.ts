@@ -36,6 +36,7 @@ export async function authenticateMcp(req: Request): Promise<McpCaller | null> {
       name: true,
       revokedAt: true,
       accessExpiresAt: true,
+      prevRefreshHash: true,
       projects: { where: { deletedAt: null, isTemplate: false }, select: { id: true, code: true, name: true }, orderBy: { code: "asc" } },
     },
   });
@@ -43,6 +44,9 @@ export async function authenticateMcp(req: Request): Promise<McpCaller | null> {
   // OAuth access tokens last an hour; the app renews them with its refresh token.
   if (row.accessExpiresAt && row.accessExpiresAt.getTime() <= Date.now()) return null;
 
-  prisma.mcpToken.update({ where: { id: row.id }, data: { lastUsedAt: new Date() } }).catch(() => {});
+  // Using the new access token shows the app received the latest tokens, so
+  // the refresh token they replaced is no longer needed.
+  const data = row.prevRefreshHash ? { lastUsedAt: new Date(), prevRefreshHash: null, prevRefreshValidUntil: null } : { lastUsedAt: new Date() };
+  prisma.mcpToken.update({ where: { id: row.id }, data }).catch(() => {});
   return { tokenId: row.id, tokenName: row.name, projects: row.projects };
 }

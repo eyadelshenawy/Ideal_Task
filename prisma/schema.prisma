@@ -745,6 +745,11 @@ model McpToken {
   accessExpiresAt  DateTime?
   refreshHash      String?      @unique
   refreshExpiresAt DateTime?
+  // The refresh token that was just replaced. It keeps working until the app
+  // uses the new tokens (or until prevRefreshValidUntil), so a renewal whose
+  // reply never reached the app doesn't sign it out.
+  prevRefreshHash       String?   @unique
+  prevRefreshValidUntil DateTime?
 
   logs McpRequestLog[]
 }
