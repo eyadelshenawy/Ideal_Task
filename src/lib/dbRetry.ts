@@ -24,8 +24,8 @@ export const DEFAULT_DB_RETRY_SETTINGS: DbRetrySettings = {
   attempts: 3,
   baseDelayMs: 1000,
   maxDelayMs: 5000,
-  connectTimeoutSeconds: 15,
-  poolTimeoutSeconds: 20,
+  connectTimeoutSeconds: 30,
+  poolTimeoutSeconds: 40,
 };
 
 type Env = Record<string, string | undefined>;
