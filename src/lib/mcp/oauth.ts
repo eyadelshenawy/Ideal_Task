@@ -81,11 +81,39 @@ export function redirectWith(redirectUri: string, params: Record<string, string 
   return u.toString();
 }
 
+/**
+ * How long a replaced refresh token keeps working while the app hasn't used
+ * the new tokens yet. Set with OAUTH_PREVIOUS_REFRESH_HOURS (0 turns this off).
+ */
+export function previousRefreshHours(): number {
+  const n = Number(process.env.OAUTH_PREVIOUS_REFRESH_HOURS);
+  return Number.isInteger(n) && n >= 0 && n <= 720 ? n : 7 * 24;
+}
+
+/**
+ * What happens to the refresh token being replaced:
+ * - { replacing: hash }: it was the current one; keep it as the previous one
+ *   for a while, in case the reply carrying the new tokens never arrives.
+ * - "keep-previous": the app sent the previous one again (the earlier reply
+ *   was lost); leave it as the previous one, with its original time limit.
+ * - "none": first sign-in, nothing to keep.
+ */
+export type PreviousRefresh = { replacing: string } | "keep-previous" | "none";
+
 /** Issues a fresh access + refresh token pair on an McpToken row (new or existing). */
-export async function issueTokens(tokenRowId: string) {
+export async function issueTokens(tokenRowId: string, previous: PreviousRefresh = "none") {
   const access = randomSecret("idt_");
   const refresh = randomSecret("idtr_");
   const now = Date.now();
+  const hours = previousRefreshHours();
+  const keep =
+    previous === "keep-previous"
+      ? {}
+      : previous !== "none" && hours > 0
+        ? { prevRefreshHash: previous.replacing, prevRefreshValidUntil: new Date(now + hours * 3600000) }
+        : { prevRefreshHash: null, prevRefreshValidUntil: null };
+  // One update: if it fails, nothing changes and the token the app sent
+  // still works.
   await prisma.mcpToken.update({
     where: { id: tokenRowId },
     data: {
@@ -94,6 +122,7 @@ export async function issueTokens(tokenRowId: string) {
       accessExpiresAt: new Date(now + ACCESS_TTL_SECONDS * 1000),
       refreshHash: sha256(refresh),
       refreshExpiresAt: new Date(now + REFRESH_TTL_DAYS * 86400000),
+      ...keep,
     },
   });
   return {

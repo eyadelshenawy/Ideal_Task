@@ -111,10 +111,25 @@ async function handle(p: Record<string, string>): Promise<Response> {
 
   if (p.grant_type === "refresh_token") {
     if (!p.refresh_token) return oauthError("invalid_request", "refresh_token is required");
-    const row = await prisma.mcpToken.findUnique({
-      where: { refreshHash: sha256(p.refresh_token) },
-      select: { id: true, clientId: true, revokedAt: true, refreshExpiresAt: true, createdById: true },
-    });
+    const hash = sha256(p.refresh_token);
+    const select = { id: true, clientId: true, revokedAt: true, refreshExpiresAt: true, createdById: true } as const;
+    let row = await prisma.mcpToken.findUnique({ where: { refreshHash: hash }, select });
+    // Not the current refresh token: it may be the one just replaced, sent
+    // again because the reply with the new tokens never reached the app.
+    let usingPrevious = false;
+    if (!row) {
+      const prev = await prisma.mcpToken.findUnique({
+        where: { prevRefreshHash: hash },
+        select: { ...select, prevRefreshValidUntil: true },
+      });
+      if (prev && prev.prevRefreshValidUntil && prev.prevRefreshValidUntil.getTime() > Date.now()) {
+        row = prev;
+        usingPrevious = true;
+      } else if (prev) {
+        logRefused("refresh", "previous refresh token past its time limit", prev.id);
+        return oauthError("invalid_grant", "The refresh token is invalid, expired or revoked");
+      }
+    }
     const refusal = !row
       ? "unknown or already-used refresh token"
       : row.revokedAt
@@ -132,9 +147,11 @@ async function handle(p: Record<string, string>): Promise<Response> {
       logRefused("refresh", "no longer a Super Admin", row.id);
       return oauthError("invalid_grant", "The person who allowed this is no longer a Super Admin");
     }
-    // issueTokens saves the new pair in one update: if it fails, the old
-    // refresh token stays valid and the app can try again.
-    return NextResponse.json(await issueTokens(row.id), { headers: CORS_HEADERS });
+    if (usingPrevious) console.warn(`oauth-token: refresh used the previous refresh token for token row ${row.id} (earlier reply not received)`);
+    // issueTokens saves the new pair in one update: if it fails, the refresh
+    // token the app sent stays valid and the app can try again.
+    const tokens = await issueTokens(row.id, usingPrevious ? "keep-previous" : { replacing: hash });
+    return NextResponse.json(tokens, { headers: CORS_HEADERS });
   }
 
   return oauthError("unsupported_grant_type", "Use authorization_code or refresh_token");
