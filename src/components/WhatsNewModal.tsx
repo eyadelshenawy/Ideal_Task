@@ -7,6 +7,10 @@ import { X, Sparkles } from "lucide-react";
 // same habit as updating guide.html, just a shorter, more visible summary.
 const ENTRIES: { title: string; description: string }[] = [
   {
+    title: "Customers are told when a ticket is ready to test; Sort can be reversed",
+    description: "When a ticket moves into Customer Test, IDT Desk now emails the customer contacts on it that it is ready for them to test, with the View status & reply link — once each time it enters Customer Test, from a single ticket or a bulk change. The ticket's activity notes it. Tickets with no contact email get nothing. Also: the new ↑ / ↓ button next to Sort reverses the order, for example latest due date or lowest priority first.",
+  },
+  {
     title: "Claude can read IDT Desk reports",
     description: "Through MCP access, Claude can now list and read every report IDT Desk has for a project — Overview, Client report, Customers, SLA & speed, modules and categories, Team, Time & billing, Quality and Customer satisfaction — for a period and priorities you choose. It gets the plain numbers with the formula behind each figure, calculated by the same code as the Reports page, one project at a time. Nothing on the Reports page itself has changed.",
   },

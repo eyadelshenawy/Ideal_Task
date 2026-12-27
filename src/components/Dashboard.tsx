@@ -7,7 +7,7 @@ import type { Task, Project, TeamMember, Contact, Status, AssigneeDisplay, Categ
 import type { ImportPreview } from "@/types/import";
 import {
   colorForIndex, projectColourOf, STATUSES, PRIORITIES, todayStr, sortTasks, toTreeRows, splitModules, isDueThisWeek, initials,
-  groupTaskRows, countGroupUnits, GROUP_FIELD_LABELS, type SortBy, type GroupField, type GroupNode, type TaskTreeRow,
+  groupTaskRows, countGroupUnits, GROUP_FIELD_LABELS, type SortBy, type SortDir, type GroupField, type GroupNode, type TaskTreeRow,
 } from "@/lib/taskHelpers";
 import { countedTasks } from "@/lib/taskCount";
 import { computeDependencyWarnings, describeDependencyWarning } from "@/lib/dependencyWarnings";
@@ -157,6 +157,7 @@ export default function Dashboard({ userId, userName, userEmail, isSuperAdmin, a
   const [formError, setFormError] = useState("");
   const [filters, setFilters] = useState<Filters>(defaultFilters);
   const [sortBy, setSortBy] = useState<SortBy>("dueDate");
+  const [sortDir, setSortDir] = useState<SortDir>("asc");
   const savedFiltersKey = `idealtasks:savedFilters:${userId}`;
   const [savedFilters, setSavedFilters] = useState<{ id: string; name: string; filters: Filters }[]>([]);
   const [savingFilterName, setSavingFilterName] = useState<string | null>(null);
@@ -878,10 +879,10 @@ export default function Dashboard({ userId, userName, userEmail, isSuperAdmin, a
 
   const sortedBoard = (statusId: Status) => sortTasks(
     filteredTasks.filter((t) => t.status === statusId && !(hideSubtasksInBoard && t.parentId)),
-    sortBy, teamList
+    sortBy, teamList, sortDir
   );
-  const sortedList = sortTasks(filteredTasks, sortBy, teamList);
-  const sortedGantt = sortTasks(filteredTasks, sortBy, teamList);
+  const sortedList = sortTasks(filteredTasks, sortBy, teamList, sortDir);
+  const sortedGantt = sortTasks(filteredTasks, sortBy, teamList, sortDir);
 
   function renderTaskListRow({ task, depth, hasChildren, doneChildCount, totalChildCount }: TaskTreeRow) {
     return (
@@ -1367,6 +1368,16 @@ export default function Dashboard({ userId, userName, userEmail, isSuperAdmin, a
               <option value="assignee">Assignee</option>
               <option value="created">Newest</option>
             </select>
+            {/* Flips the order of whichever option is picked. */}
+            <button
+              type="button"
+              onClick={(e) => { e.preventDefault(); setSortDir((d) => (d === "asc" ? "desc" : "asc")); }}
+              title={sortDir === "asc" ? "Usual order — click to reverse" : "Reversed — click for the usual order"}
+              aria-label={sortDir === "asc" ? "Reverse the order" : "Back to the usual order"}
+              className={`ml-0.5 rounded px-1 text-[13px] leading-none font-bold ${sortDir === "desc" ? "bg-brand-dark text-white" : "text-brand-dark hover:bg-brand-bg"}`}
+            >
+              {sortDir === "asc" ? "↑" : "↓"}
+            </button>
           </label>
           {/* View: how the tasks are shown — group, row size, multi-select. */}
           <div className="relative">

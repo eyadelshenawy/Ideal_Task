@@ -332,23 +332,35 @@ export function blockedByNames(task: Pick<Task, "dependsOn">, allTasks: Task[]):
 
 export type SortBy = "dueDate" | "priority" | "assignee" | "created" | "code";
 
-export function sortTasks(list: Task[], sortBy: SortBy, team: TeamMember[]): Task[] {
+export type SortDir = "asc" | "desc";
+
+/**
+ * "asc" is each option's usual order (earliest due, highest priority, A→Z,
+ * newest first for "created"); "desc" flips it. Tasks with no due date or no
+ * assignee stay at the end either way.
+ */
+export function sortTasks(list: Task[], sortBy: SortBy, team: TeamMember[], dir: SortDir = "asc"): Task[] {
   const arr = [...list];
+  const d = dir === "desc" ? -1 : 1;
   if (sortBy === "dueDate") {
-    arr.sort((a, b) => ((a.dueDate || "9999-99-99") < (b.dueDate || "9999-99-99") ? -1 : 1));
+    arr.sort((a, b) => {
+      if (!a.dueDate || !b.dueDate) return a.dueDate ? -1 : b.dueDate ? 1 : 0;
+      return (a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1 : 0) * d;
+    });
   } else if (sortBy === "code") {
     // Natural sort (ABC-2 before ABC-10) rather than plain string order.
-    arr.sort((a, b) => (a.code || "").localeCompare(b.code || "", undefined, { numeric: true, sensitivity: "base" }));
+    arr.sort((a, b) => (a.code || "").localeCompare(b.code || "", undefined, { numeric: true, sensitivity: "base" }) * d);
   } else if (sortBy === "priority") {
-    arr.sort((a, b) => priorityWeight(a.priority) - priorityWeight(b.priority));
+    arr.sort((a, b) => (priorityWeight(a.priority) - priorityWeight(b.priority)) * d);
   } else if (sortBy === "assignee") {
     arr.sort((a, b) => {
-      const an = team.find((m) => m.id === a.assigneeIds[0])?.name || "zzz";
-      const bn = team.find((m) => m.id === b.assigneeIds[0])?.name || "zzz";
-      return an.localeCompare(bn);
+      const an = team.find((m) => m.id === a.assigneeIds[0])?.name;
+      const bn = team.find((m) => m.id === b.assigneeIds[0])?.name;
+      if (!an || !bn) return an ? -1 : bn ? 1 : 0;
+      return an.localeCompare(bn) * d;
     });
   } else {
-    arr.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    arr.sort((a, b) => (new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()) * d);
   }
   return arr;
 }
