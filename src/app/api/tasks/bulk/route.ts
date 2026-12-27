@@ -13,6 +13,7 @@ import { logActivity, describeTaskChanges, loadNameLookups } from "@/lib/activit
 import { checkCategoryPair } from "@/lib/categories";
 import { createNextOccurrence } from "@/lib/recurrence";
 import { maybeSendSurvey } from "@/lib/csat";
+import { notifyCustomerTest } from "@/lib/customerTest";
 import { getDescendantIds, syncAncestorChain, childDateSpan, uncoveredSpanError } from "@/lib/taskHierarchy";
 import { resolveTags } from "@/lib/tags";
 import { dateStrToUTC } from "@/lib/serverDates";
@@ -232,6 +233,9 @@ export async function PATCH(req: NextRequest) {
     }
     if (status === "DONE" && task.status !== "DONE") {
       maybeSendSurvey(updatedTask.id).catch((err) => console.error("maybeSendSurvey failed:", err));
+    }
+    if (status === "CUSTOMER_TEST" && task.status !== "CUSTOMER_TEST") {
+      notifyCustomerTest(updatedTask.id, session.user.id).catch((err) => console.error("notifyCustomerTest failed:", err));
     }
 
     // Roll up to the parent whenever status OR any date-related field

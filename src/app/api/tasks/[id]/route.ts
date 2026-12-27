@@ -13,6 +13,7 @@ import { logActivity, describeTaskChanges, loadNameLookups } from "@/lib/activit
 import { logAudit } from "@/lib/audit";
 import { checkCategoryPair } from "@/lib/categories";
 import { maybeSendSurvey } from "@/lib/csat";
+import { notifyCustomerTest } from "@/lib/customerTest";
 import { createNextOccurrence } from "@/lib/recurrence";
 import { resolveTags } from "@/lib/tags";
 import { codeMatchesProject } from "@/lib/taskCode";
@@ -85,6 +86,9 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
       }
       if (nextStatus === "DONE" && existing.status !== "DONE") {
         maybeSendSurvey(task.id).catch((err) => console.error("maybeSendSurvey failed:", err));
+      }
+      if (nextStatus === "CUSTOMER_TEST" && existing.status !== "CUSTOMER_TEST") {
+        notifyCustomerTest(task.id, session.user.id).catch((err) => console.error("notifyCustomerTest failed:", err));
       }
       if ((nextStatus !== existing.status || task.progress !== existing.progress) && task.parentId) {
         await syncAncestorChain(prisma, task.parentId);
@@ -315,6 +319,9 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
     }
     if (nextStatus === "DONE" && existing.status !== "DONE") {
       maybeSendSurvey(task.id).catch((err) => console.error("maybeSendSurvey failed:", err));
+    }
+    if (nextStatus === "CUSTOMER_TEST" && existing.status !== "CUSTOMER_TEST") {
+      notifyCustomerTest(task.id, session.user.id).catch((err) => console.error("notifyCustomerTest failed:", err));
     }
 
     // Any change that affects the parent's rollup fires syncAncestorChain:
